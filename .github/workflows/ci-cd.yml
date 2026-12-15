@@ -1,0 +1,79 @@
+name: Eslatmalar CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-and-deliver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: 'true'
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: CI - Backend, Prisma va SQLite
+        working-directory: backend
+        env:
+          DATABASE_URL: file:${{ runner.temp }}/ci.db
+        run: |
+          npm ci
+          find src -name '*.js' -print0 | xargs -0 -n1 node --check
+          npx --no-install prisma validate
+          npx --no-install prisma generate
+          npx --no-install prisma migrate deploy
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const app = require('./src/app');
+          const db = require('./src/config/prisma');
+          const server = app.listen(0, '127.0.0.1', async () => {
+            try {
+              const res = await fetch('http://127.0.0.1:' + server.address().port + '/health');
+              assert.equal(res.status, 200);
+              assert.equal((await res.json()).status, 'ok');
+              await Promise.all([db.note.count(), db.tag.count(), db.user.count()]);
+              console.log('API va bazadagi uchta jadval tekshirildi');
+            } finally {
+              server.close();
+              await db.$disconnect();
+            }
+          });
+          NODE
+
+      - name: CI - React web build
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+          test -s dist/index.html
+
+      - name: CI - Expo Android bundle
+        working-directory: mobile
+        run: |
+          npm ci
+          npx --no-install expo export --platform android --output-dir dist
+          test -s dist/metadata.json
+
+      - name: CD - Tekshirilgan paketlarni saqlash
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v6
+        with:
+          name: eslatmalar-${{ github.sha }}
+          path: |
+            web/dist/
+            mobile/dist/
+          if-no-files-found: error
+          retention-days: 14
