@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/darkanonyrnous/notes-app/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/darkanonyrnous/notes-app/actions/workflows/ci-cd.yml)
 
-**Eslatmalar daftari** is a full-stack notebook with an Uzbek interface. Write a note on your phone, then sign in on the web and refresh the list to find it by tag or by words in the title or body.
+**Notes App** is a full-stack notebook with an Uzbek interface. Write a note on your phone, then sign in on the web and refresh the list to find it by tag or by words in the title or body.
 
 | Component | Implementation |
 | --- | --- |
